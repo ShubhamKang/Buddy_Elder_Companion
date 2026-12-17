@@ -34,11 +34,13 @@ export function ListSkeleton({ rows = 3, height = 76 }) {
   );
 }
 
+/** `icon` defaults to one per type; pass `icon={null}` for a banner with no icon. */
 export function Banner({ type = 'info', icon, children }) {
   const defaults = { info: 'ℹ️', warn: '⚠️', error: '⚠️', ok: '✅' };
+  const shown = icon === undefined ? defaults[type] : icon;
   return (
     <div className={`ui-banner ${type}`} role={type === 'error' ? 'alert' : 'status'}>
-      <span aria-hidden="true">{icon || defaults[type]}</span>
+      {shown ? <span aria-hidden="true">{shown}</span> : null}
       <div>{children}</div>
     </div>
   );

@@ -14,6 +14,15 @@ import './Bookings.css';
 const ACTIVE = ['REQUESTED', 'ACCEPTED', 'IN_PROGRESS'];
 const PAGE = 100;
 
+/** What to show in place of the buddy's name while nobody has accepted the booking. */
+const unassignedLabel = (b) => {
+  if (b.requestedBuddyId && b.requestedBuddyName) {
+    if (b.status === 'REQUESTED') return `Waiting for ${b.requestedBuddyName}`;
+    if (b.status === 'REJECTED') return `${b.requestedBuddyName} declined`;
+  }
+  return 'Finding a buddy…';
+};
+
 export default function Bookings() {
   const { user } = useAuth();
   const isBuddy = user?.role === 'BUDDY';
@@ -184,7 +193,10 @@ export default function Bookings() {
                   {other ? <Avatar name={other} /> : <div className="bk-placeholder" aria-hidden="true">🕒</div>}
                   <div className="ui-col ui-grow" style={{ minWidth: 0 }}>
                     <div className="ui-item-title ui-clip">{title}</div>
-                    <div className="ui-item-sub">{other || 'Finding a buddy…'}</div>
+                    <div className="ui-item-sub">{other || unassignedLabel(b)}</div>
+                    {isBuddy && b.requestedBuddyId === user.id && b.status === 'REQUESTED' ? (
+                      <div className="ui-item-sub"><span className="ui-chip info">Requested you</span></div>
+                    ) : null}
                     <div className="ui-item-sub">
                       <span className="bk-tag">{b.type === 'SCHEDULED' ? '📅 Scheduled' : '⚡ Instant'}</span>
                       {formatDateTime(when)}{b.city ? ` · ${b.city}` : ''}

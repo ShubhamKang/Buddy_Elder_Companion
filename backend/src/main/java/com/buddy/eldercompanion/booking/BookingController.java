@@ -63,13 +63,23 @@ public class BookingController {
         return bookingService.cancel(SecurityUtils.currentUserId(), id, request.reason());
     }
 
+    @Operation(summary = "Open a request for a specific buddy to all nearby buddies (elder)",
+            description = "Creates a new open booking. If the original was still waiting it is cancelled.")
+    @PreAuthorize("hasRole('ELDER')")
+    @PostMapping("/{id}/open-to-all")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BookingResponse openToAll(@PathVariable UUID id) {
+        return bookingService.openToAll(SecurityUtils.currentUserId(), id);
+    }
+
     // ----- Buddy -----
 
-    @Operation(summary = "List open (unassigned) booking requests (buddy)")
+    @Operation(summary = "List open booking requests the buddy may answer (buddy)",
+            description = "Requests open to everyone plus requests addressed to this buddy.")
     @PreAuthorize("hasRole('BUDDY')")
     @GetMapping("/open")
     public PageResponse<BookingResponse> openRequests(Pageable pageable) {
-        return bookingService.listOpenRequests(pageable);
+        return bookingService.listOpenRequests(SecurityUtils.currentUserId(), pageable);
     }
 
     @Operation(summary = "List the current buddy's bookings")
