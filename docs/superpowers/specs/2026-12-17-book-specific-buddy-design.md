@@ -20,7 +20,7 @@ and the backend never learns who was chosen.
 - No timeouts or automatic fallback, no scheduled job.
 - No sending one request to several chosen buddies.
 - No change to payments, chat, reviews or live tracking.
-- No change to how undirected requests behave (see "Known issue, left alone").
+- No change to how undirected requests are created or accepted (declining is covered in the follow-up below).
 
 ## Approaches considered
 
@@ -82,11 +82,13 @@ No new status. `REJECTED` and `CANCELLED` stay terminal, so history is never rew
 - Frontend tests for the `Book` request body and the elder states on `BookingDetail`.
 - Full backend and frontend suites must stay green.
 
-## Known issue, left alone
+## Follow-up: declining an open request
 
-`reject` on an undirected request does not check who the buddy is, and it moves the request to `REJECTED` for
-every buddy. That existing behaviour looks wrong, but changing it is outside this request. I'll report it at
-the end. Say so if you want it fixed too.
+`reject` on an undirected request used to move it to `REJECTED` for every buddy, and it did not check who
+the buddy was. Now a buddy who declines an open request only hides it from their own list (table
+`booking_declines`, migration V15). The request stays `REQUESTED` and open to everyone else, and the elder is
+not notified. Declining a request that is already accepted still returns 409. Requests addressed to one
+buddy behave as designed above.
 
 ## Left to the builder
 

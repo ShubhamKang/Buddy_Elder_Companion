@@ -79,7 +79,8 @@ Register as an Elder or a Buddy in the app. A bootstrap admin is seeded by migra
 From Nearby or a buddy's profile, an elder can send a request to that buddy only. The buddy is notified and
 is the only one who sees the request and can accept or decline it. If the buddy declines, or the elder does not
 want to wait, **Ask other buddies** turns it into an open request for everyone nearby. That creates a new booking
-and keeps the original in the history. Without a chosen buddy, a request goes to all nearby buddies as before.
+and keeps the original in the history. Without a chosen buddy, a request goes to all nearby buddies as before; a buddy who declines such an open request only hides it
+from their own list, and it stays open for everyone else.
 
 ## Operations
 

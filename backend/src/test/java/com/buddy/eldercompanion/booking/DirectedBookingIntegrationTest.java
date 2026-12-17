@@ -238,15 +238,70 @@ class DirectedBookingIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void decliningAnUndirectedRequestStillBehavesAsBefore() throws Exception {
+    void decliningAnOpenRequestHidesItOnlyFromThatBuddy() throws Exception {
+        String elder = register(uniqueEmail("elder"), "ELDER", "Asha Elder");
+        String decliner = register(uniqueEmail("buddy"), "BUDDY", "Decliner Buddy");
+        String other = register(uniqueEmail("buddy"), "BUDDY", "Other Buddy");
+        String id = createUndirected(elder);
+
+        mockMvc.perform(post("/api/v1/bookings/" + id + "/reject").header("Authorization", "Bearer " + decliner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REQUESTED"));
+
+        openList(decliner).andExpect(jsonPath("$.content[*].id",
+                org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(id))));
+        openList(other).andExpect(jsonPath("$.content[*].id", org.hamcrest.Matchers.hasItem(id)));
+
+        // The request is still alive for everyone else, and the elder is not told about a decline.
+        mockMvc.perform(post("/api/v1/bookings/" + id + "/accept").header("Authorization", "Bearer " + other))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer " + elder))
+                .andExpect(jsonPath("$.content[*].type", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("BOOKING_DECLINED"))));
+    }
+
+    @Test
+    void decliningAnOpenRequestTwiceIsHarmless() throws Exception {
         String elder = register(uniqueEmail("elder"), "ELDER", "Asha Elder");
         String buddy = register(uniqueEmail("buddy"), "BUDDY", "Any Buddy");
         String id = createUndirected(elder);
 
-        decline(buddy, id);
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(post("/api/v1/bookings/" + id + "/reject").header("Authorization", "Bearer " + buddy))
+                    .andExpect(status().isOk());
+        }
+    }
 
-        mockMvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer " + elder))
-                .andExpect(jsonPath("$.totalElements").value(0));
+    @Test
+    void anOpenRequestThatEveryoneDeclinedStaysWithTheElder() throws Exception {
+        String elder = register(uniqueEmail("elder"), "ELDER", "Asha Elder");
+        String first = register(uniqueEmail("buddy"), "BUDDY", "First Buddy");
+        String second = register(uniqueEmail("buddy"), "BUDDY", "Second Buddy");
+        String id = createUndirected(elder);
+
+        for (String buddy : new String[] {first, second}) {
+            mockMvc.perform(post("/api/v1/bookings/" + id + "/reject").header("Authorization", "Bearer " + buddy))
+                    .andExpect(status().isOk());
+        }
+
+        // Still waiting, so the elder can cancel it; nothing was rejected on their behalf.
+        mockMvc.perform(get("/api/v1/bookings/" + id).header("Authorization", "Bearer " + elder))
+                .andExpect(jsonPath("$.status").value("REQUESTED"));
+    }
+
+    @Test
+    void anAcceptedRequestCannotBeDeclinedByAnotherBuddy() throws Exception {
+        String elder = register(uniqueEmail("elder"), "ELDER", "Asha Elder");
+        String taker = register(uniqueEmail("buddy"), "BUDDY", "Taker Buddy");
+        String late = register(uniqueEmail("buddy"), "BUDDY", "Late Buddy");
+        String id = createUndirected(elder);
+        mockMvc.perform(post("/api/v1/bookings/" + id + "/accept").header("Authorization", "Bearer " + taker))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/bookings/" + id + "/reject").header("Authorization", "Bearer " + late))
+                .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/bookings/" + id).header("Authorization", "Bearer " + elder))
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
     }
 
     @Test

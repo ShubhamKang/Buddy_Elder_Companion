@@ -148,18 +148,28 @@ public class BookingService {
         return toResponse(saved);
     }
 
+    /**
+     * A buddy declines a request. For a request addressed to this buddy, the booking is
+     * rejected and the elder is told, so they can ask others. For an open request, it only
+     * disappears from this buddy's list and stays available to everyone else.
+     */
     @Transactional
     public BookingResponse reject(UUID buddyId, UUID bookingId) {
         Booking booking = requireBookingAnswerableBy(buddyId, bookingId);
-        // Rejecting an unassigned REQUESTED booking does not bind the buddy.
+        if (booking.getRequestedBuddyId() == null) {
+            if (!booking.getStatus().canTransitionTo(BookingStatus.REJECTED) || booking.getBuddyId() != null) {
+                throw new BusinessRuleException(
+                        "Illegal transition: " + booking.getStatus() + " -> " + BookingStatus.REJECTED);
+            }
+            bookingRepository.recordDecline(bookingId, buddyId);
+            return toResponse(booking);
+        }
         transition(booking, BookingStatus.REJECTED);
         Booking saved = bookingRepository.save(booking);
-        if (saved.getRequestedBuddyId() != null) {
-            String buddyName = userDirectory.name(buddyId);
-            eventPublisher.publishEvent(new NotificationEvent(
-                    saved.getElderId(), "BOOKING_DECLINED", buddyName + " declined your request",
-                    "You can ask other nearby buddies instead.", saved.getId()));
-        }
+        String buddyName = userDirectory.name(buddyId);
+        eventPublisher.publishEvent(new NotificationEvent(
+                saved.getElderId(), "BOOKING_DECLINED", buddyName + " declined your request",
+                "You can ask other nearby buddies instead.", saved.getId()));
         return toResponse(saved);
     }
 
