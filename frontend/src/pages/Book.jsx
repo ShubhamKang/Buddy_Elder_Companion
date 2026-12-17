@@ -23,7 +23,9 @@ export default function Book() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [params] = useSearchParams();
-  const buddyName = params.get('buddy') ? params.get('name') || 'this buddy' : '';
+  // The buddy the elder picked on Nearby or a profile page. Cleared if they choose to ask anyone.
+  const [buddyId, setBuddyId] = useState(params.get('buddy') || '');
+  const buddyName = params.get('name') || 'this buddy';
 
   const [type, setType] = useState('INSTANT');
   const [when, setWhen] = useState('');
@@ -123,14 +125,13 @@ export default function Book() {
       if (d.getTime() <= Date.now()) return setFormError('The time must be in the future.');
       scheduledAt = d.toISOString();
     }
-    const text = notes.trim();
-    const serviceNotes = buddyName ? `Preferred buddy: ${buddyName}. ${text}`.trim() : text;
-    const body = { type, serviceNotes, ...loc };
+    const body = { type, serviceNotes: notes.trim(), ...loc };
     if (scheduledAt) body.scheduledAt = scheduledAt;
+    if (buddyId) body.requestedBuddyId = buddyId;
     setSubmitting(true);
     try {
       const created = await bookingsApi.create(body);
-      toast('Request sent! Finding a buddy…', 'success');
+      toast(buddyId ? `Request sent to ${buddyName}` : 'Request sent. Finding a buddy…', 'success');
       navigate(`/bookings/${created.id}`);
     } catch (err) {
       const msg = errorMessage(err, 'Could not create the booking.');
@@ -148,12 +149,17 @@ export default function Book() {
       <div className="ui-container">
         <div className="ui-hero">
           <h2>Need a hand?</h2>
-          <p>Tell us what you need and a nearby buddy will accept.</p>
+          <p>{buddyId ? `Tell ${buddyName} what you need.` : 'Tell us what you need and a nearby buddy will accept.'}</p>
         </div>
 
-        {buddyName ? (
-          <Banner type="info" icon="💜">
-            You're asking for <strong>{buddyName}</strong>. Your request goes to nearby buddies - {buddyName} is noted as your preferred buddy.
+        {buddyId ? (
+          <Banner type="info" icon={null}>
+            <div>
+              Sending this request to <strong>{buddyName}</strong>. Only {buddyName} will see it and can accept.
+            </div>
+            <button type="button" className="ui-btn ui-btn-sm" style={{ marginTop: 8 }} onClick={() => setBuddyId('')}>
+              Ask any nearby buddy instead
+            </button>
           </Banner>
         ) : null}
 

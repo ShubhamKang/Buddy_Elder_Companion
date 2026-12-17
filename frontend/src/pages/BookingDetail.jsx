@@ -149,6 +149,23 @@ export default function BookingDetail() {
     }
   };
 
+  // Opens a request that was addressed to one buddy to everyone nearby. This creates a
+  // new booking, so the screen moves to it.
+  const askOtherBuddies = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const created = await bookingsApi.openToAll(id);
+      toast('Request opened to all nearby buddies.', 'success');
+      notify();
+      navigate(`/bookings/${created.id}`);
+    } catch (err) {
+      toast(errorMessage(err, 'Could not open the request to other buddies.'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const confirmCancel = async () => {
     await run(() => bookingsApi.cancel(id, reason.trim() || undefined), 'Booking cancelled.');
     setCancelOpen(false);
@@ -255,6 +272,12 @@ export default function BookingDetail() {
   const buddyOpen = isBuddy && b.status === 'REQUESTED' && !b.buddyId;
   const showActions = elderCanCancel || buddyOpen || (isBuddy && (b.status === 'ACCEPTED' || b.status === 'IN_PROGRESS'));
   const refunded = payment?.status === 'REFUNDED';
+  // A request the elder addressed to one buddy who has not accepted it.
+  const requestedName = b.requestedBuddyName || 'the buddy';
+  const toOneBuddy = isElder && Boolean(b.requestedBuddyId) && !b.buddyId;
+  const waitingOnBuddy = toOneBuddy && b.status === 'REQUESTED';
+  const declinedByBuddy = toOneBuddy && b.status === 'REJECTED';
+  const askedForMe = isBuddy && b.status === 'REQUESTED' && b.requestedBuddyId === user?.id;
 
   return (
     <div className="ui-page">
@@ -262,11 +285,13 @@ export default function BookingDetail() {
       <div className="ui-container ui-stack">
         {error ? <Banner type="error">{error}</Banner> : null}
 
+        {askedForMe ? <Banner type="info" icon={null}>{`${b.elderName || 'An elder'} asked for you.`}</Banner> : null}
+
         <div className="ui-card">
           <div className="ui-card-title">📍 Status</div>
           {failed ? (
             <Banner type="error" icon={b.status === 'CANCELLED' ? '🚫' : '❌'}>
-              <strong>{b.status === 'CANCELLED' ? 'This booking was cancelled.' : 'This request was declined.'}</strong>
+              <strong>{b.status === 'CANCELLED' ? 'This booking was cancelled.' : declinedByBuddy ? `${requestedName} declined this request.` : 'This request was declined.'}</strong>
               {b.cancelReason ? <div>Reason: {b.cancelReason}</div> : null}
             </Banner>
           ) : (
@@ -327,6 +352,17 @@ export default function BookingDetail() {
               ) : null}
             </div>
           </div>
+        ) : waitingOnBuddy || declinedByBuddy ? (
+          <Banner type="info" icon={null}>
+            <div>
+              {waitingOnBuddy
+                ? `Waiting for ${requestedName} to respond. You can ask other nearby buddies instead.`
+                : 'You can ask other nearby buddies to take this request.'}
+            </div>
+            <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" style={{ marginTop: 8 }} disabled={busy} onClick={askOtherBuddies}>
+              {waitingOnBuddy ? 'Ask other buddies instead' : 'Ask other buddies'}
+            </button>
+          </Banner>
         ) : (
           <Banner type="info" icon="🕒">Finding a buddy… we'll let you know as soon as someone accepts.</Banner>
         )}

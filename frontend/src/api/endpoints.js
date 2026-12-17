@@ -6,6 +6,7 @@ export const bookingsApi = {
   mineBuddy: (params) => api.get('/bookings/mine/buddy', { params }).then((r) => r.data),
   open: (params) => api.get('/bookings/open', { params }).then((r) => r.data),
   get: (id) => api.get(`/bookings/${id}`).then((r) => r.data),
+  openToAll: (id) => api.post(`/bookings/${id}/open-to-all`).then((r) => r.data),
   cancel: (id, reason) => api.post(`/bookings/${id}/cancel`, { reason }).then((r) => r.data),
   accept: (id) => api.post(`/bookings/${id}/accept`).then((r) => r.data),
   reject: (id) => api.post(`/bookings/${id}/reject`).then((r) => r.data),

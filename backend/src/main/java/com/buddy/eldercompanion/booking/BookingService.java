@@ -6,9 +6,13 @@ import com.buddy.eldercompanion.common.PageResponse;
 import com.buddy.eldercompanion.exception.BusinessRuleException;
 import com.buddy.eldercompanion.exception.ResourceNotFoundException;
 import com.buddy.eldercompanion.notification.NotificationEvent;
+import com.buddy.eldercompanion.profile.BuddyProfileRepository;
+import com.buddy.eldercompanion.user.Role;
 import com.buddy.eldercompanion.user.UserDirectory;
+import com.buddy.eldercompanion.user.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,13 +34,19 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final UserDirectory userDirectory;
+    private final UserRepository userRepository;
+    private final BuddyProfileRepository buddyProfileRepository;
 
     public BookingService(BookingRepository bookingRepository,
                           ApplicationEventPublisher eventPublisher,
-                          UserDirectory userDirectory) {
+                          UserDirectory userDirectory,
+                          UserRepository userRepository,
+                          BuddyProfileRepository buddyProfileRepository) {
         this.bookingRepository = bookingRepository;
         this.eventPublisher = eventPublisher;
         this.userDirectory = userDirectory;
+        this.userRepository = userRepository;
+        this.buddyProfileRepository = buddyProfileRepository;
     }
 
     // ----- Elder actions -----
@@ -48,8 +58,12 @@ public class BookingService {
                 throw new BusinessRuleException("Scheduled bookings require a future scheduledAt");
             }
         }
+        if (request.requestedBuddyId() != null) {
+            requireRequestableBuddy(request.requestedBuddyId());
+        }
         Booking booking = Booking.builder()
                 .elderId(elderId)
+                .requestedBuddyId(request.requestedBuddyId())
                 .status(BookingStatus.REQUESTED)
                 .type(request.type())
                 .serviceNotes(request.serviceNotes())
@@ -59,7 +73,13 @@ public class BookingService {
                 .latitude(request.latitude())
                 .longitude(request.longitude())
                 .build();
-        return toResponse(bookingRepository.save(booking));
+        Booking saved = bookingRepository.save(booking);
+        if (saved.getRequestedBuddyId() != null) {
+            eventPublisher.publishEvent(new NotificationEvent(
+                    saved.getRequestedBuddyId(), "BOOKING_REQUESTED", "New request for you",
+                    userDirectory.name(elderId) + " asked for you.", saved.getId()));
+        }
+        return toResponse(saved);
     }
 
     @Transactional
@@ -70,11 +90,52 @@ public class BookingService {
         return toResponse(bookingRepository.save(booking));
     }
 
+    /**
+     * Turns a request addressed to one buddy into an open request for everyone nearby.
+     * A new booking is created, so the original keeps its history; if the original is
+     * still waiting for an answer it is cancelled. Each booking can be reopened once.
+     */
+    @Transactional
+    public BookingResponse openToAll(UUID elderId, UUID bookingId) {
+        Booking original = requireElderBooking(elderId, bookingId);
+        boolean reopenable = original.getRequestedBuddyId() != null
+                && (original.getStatus() == BookingStatus.REQUESTED || original.getStatus() == BookingStatus.REJECTED);
+        if (!reopenable) {
+            throw new BusinessRuleException("Only a waiting or declined request for a specific buddy can be opened to all");
+        }
+        if (bookingRepository.existsByReopenedFromId(bookingId)) {
+            throw new BusinessRuleException("This request was already opened to all buddies");
+        }
+        if (original.getStatus() == BookingStatus.REQUESTED) {
+            transition(original, BookingStatus.CANCELLED);
+            original.setCancelReason("Opened to all buddies");
+            bookingRepository.save(original);
+        }
+        Booking copy = Booking.builder()
+                .elderId(elderId)
+                .reopenedFromId(bookingId)
+                .status(BookingStatus.REQUESTED)
+                .type(original.getType())
+                .serviceNotes(original.getServiceNotes())
+                .scheduledAt(original.getScheduledAt())
+                .addressLine(original.getAddressLine())
+                .city(original.getCity())
+                .latitude(original.getLatitude())
+                .longitude(original.getLongitude())
+                .build();
+        try {
+            return toResponse(bookingRepository.saveAndFlush(copy));
+        } catch (DataIntegrityViolationException e) {
+            // A concurrent request won the race; the unique index allows one reopen only.
+            throw new BusinessRuleException("This request was already opened to all buddies");
+        }
+    }
+
     // ----- Buddy actions -----
 
     @Transactional
     public BookingResponse accept(UUID buddyId, UUID bookingId) {
-        Booking booking = requireBooking(bookingId);
+        Booking booking = requireBookingAnswerableBy(buddyId, bookingId);
         if (booking.getBuddyId() != null) {
             throw new BusinessRuleException("Booking already assigned to a buddy");
         }
@@ -87,12 +148,29 @@ public class BookingService {
         return toResponse(saved);
     }
 
+    /**
+     * A buddy declines a request. For a request addressed to this buddy, the booking is
+     * rejected and the elder is told, so they can ask others. For an open request, it only
+     * disappears from this buddy's list and stays available to everyone else.
+     */
     @Transactional
     public BookingResponse reject(UUID buddyId, UUID bookingId) {
-        Booking booking = requireBooking(bookingId);
-        // Rejecting an unassigned REQUESTED booking does not bind the buddy.
+        Booking booking = requireBookingAnswerableBy(buddyId, bookingId);
+        if (booking.getRequestedBuddyId() == null) {
+            if (!booking.getStatus().canTransitionTo(BookingStatus.REJECTED) || booking.getBuddyId() != null) {
+                throw new BusinessRuleException(
+                        "Illegal transition: " + booking.getStatus() + " -> " + BookingStatus.REJECTED);
+            }
+            bookingRepository.recordDecline(bookingId, buddyId);
+            return toResponse(booking);
+        }
         transition(booking, BookingStatus.REJECTED);
-        return toResponse(bookingRepository.save(booking));
+        Booking saved = bookingRepository.save(booking);
+        String buddyName = userDirectory.name(buddyId);
+        eventPublisher.publishEvent(new NotificationEvent(
+                saved.getElderId(), "BOOKING_DECLINED", buddyName + " declined your request",
+                "You can ask other nearby buddies instead.", saved.getId()));
+        return toResponse(saved);
     }
 
     @Transactional
@@ -120,7 +198,9 @@ public class BookingService {
     @Transactional(readOnly = true)
     public BookingResponse get(UUID userId, UUID bookingId) {
         Booking booking = requireBooking(bookingId);
-        if (!booking.getElderId().equals(userId) && !userId.equals(booking.getBuddyId())) {
+        if (!booking.getElderId().equals(userId)
+                && !userId.equals(booking.getBuddyId())
+                && !userId.equals(booking.getRequestedBuddyId())) {
             // Hide existence from unrelated users.
             throw new ResourceNotFoundException("Booking not found");
         }
@@ -138,15 +218,17 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<BookingResponse> listOpenRequests(Pageable pageable) {
-        return toPage(bookingRepository.findByStatusAndBuddyIdIsNull(BookingStatus.REQUESTED, pageable));
+    public PageResponse<BookingResponse> listOpenRequests(UUID buddyId, Pageable pageable) {
+        return toPage(bookingRepository.findOpenFor(buddyId, pageable));
     }
 
     // ----- Helpers -----
 
     private BookingResponse toResponse(Booking b) {
-        return BookingResponse.from(b)
-                .withNames(userDirectory.name(b.getElderId()), userDirectory.name(b.getBuddyId()));
+        return BookingResponse.from(b).withNames(
+                userDirectory.name(b.getElderId()),
+                userDirectory.name(b.getBuddyId()),
+                userDirectory.name(b.getRequestedBuddyId()));
     }
 
     /** Maps a page of bookings, resolving all names with one batched lookup. */
@@ -155,10 +237,28 @@ public class BookingService {
         page.getContent().forEach(b -> {
             ids.add(b.getElderId());
             ids.add(b.getBuddyId());
+            ids.add(b.getRequestedBuddyId());
         });
         Map<UUID, String> names = userDirectory.names(ids);
         return PageResponse.from(page, b -> BookingResponse.from(b)
-                .withNames(names.get(b.getElderId()), names.get(b.getBuddyId())));
+                .withNames(names.get(b.getElderId()), names.get(b.getBuddyId()),
+                        names.get(b.getRequestedBuddyId())));
+    }
+
+    /** The target must be a buddy account with an available profile. */
+    private void requireRequestableBuddy(UUID buddyId) {
+        boolean isBuddy = userRepository.findById(buddyId)
+                .map(u -> u.getRole() == Role.BUDDY)
+                .orElse(false);
+        if (!isBuddy) {
+            throw new ResourceNotFoundException("Buddy not found");
+        }
+        boolean available = buddyProfileRepository.findById(buddyId)
+                .map(p -> p.isAvailable())
+                .orElse(false);
+        if (!available) {
+            throw new BusinessRuleException("That buddy is not available right now");
+        }
     }
 
     private void transition(Booking booking, BookingStatus target) {
@@ -172,6 +272,15 @@ public class BookingService {
     private Booking requireBooking(UUID bookingId) {
         return bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+    }
+
+    /** A request addressed to another buddy is hidden: it looks like it does not exist. */
+    private Booking requireBookingAnswerableBy(UUID buddyId, UUID bookingId) {
+        Booking booking = requireBooking(bookingId);
+        if (booking.getRequestedBuddyId() != null && !booking.getRequestedBuddyId().equals(buddyId)) {
+            throw new ResourceNotFoundException("Booking not found");
+        }
+        return booking;
     }
 
     private Booking requireElderBooking(UUID elderId, UUID bookingId) {

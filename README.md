@@ -9,7 +9,7 @@ A full-stack project: a **Spring Boot** REST + WebSocket backend and a **React**
 | Area | What it does |
 |---|---|
 | 🔐 Auth | JWT access tokens with rotating refresh tokens; `ELDER`, `BUDDY`, `ADMIN` roles |
-| 📅 Bookings | Instant or scheduled requests; lifecycle `REQUESTED → ACCEPTED → IN_PROGRESS → COMPLETED` (or cancelled/declined) |
+| 📅 Bookings | Instant or scheduled requests to nearby buddies, or to one chosen buddy; lifecycle `REQUESTED → ACCEPTED → IN_PROGRESS → COMPLETED` (or cancelled/declined) |
 | 📍 Nearby search | PostGIS radius search, nearest first |
 | 💬 Chat & live tracking | STOMP over WebSocket; the buddy shares live location, the elder follows on a map |
 | ⭐ Reviews | Only for completed bookings, with an aggregate buddy rating |
@@ -54,6 +54,7 @@ npm start
   `REACT_APP_WS_URL` in `frontend/.env.local`.
 - API docs (Swagger UI): http://localhost:8080/swagger-ui.html
 - Backend tests (need Docker for Testcontainers): `cd backend && ./mvnw test`
+- Frontend tests: `cd frontend && npm test` (add `-- --watchAll=false` for a single run)
 
 Register as an Elder or a Buddy in the app. A bootstrap admin is seeded by migration `V12`:
 `admin@buddy.local` / `Admin@12345`. **Change this before any real deployment.**
@@ -66,18 +67,40 @@ Register as an Elder or a Buddy in the app. A bootstrap admin is seeded by migra
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | backend | PostgreSQL connection |
 | `REDIS_HOST`, `REDIS_PORT` | backend | Redis connection |
 | `APP_CORS_ALLOWED_ORIGINS` | backend | Comma-separated browser origins allowed to call the API |
+| `APP_RATE_LIMIT_AUTH_MAX_REQUESTS` | backend | Max login, register and refresh calls per client address per window (default `20`) |
+| `APP_RATE_LIMIT_AUTH_WINDOW_SECONDS` | backend | Length of that window in seconds (default `60`) |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | backend | Set to `native` behind a reverse proxy so the real client address is used for rate limiting. Leave unset otherwise, because `X-Forwarded-For` can be forged |
 | `REACT_APP_API_BASE_URL` | frontend | Backend base URL (default `http://localhost:8080`) |
 | `REACT_APP_WS_URL` | frontend | WebSocket endpoint (default `http://localhost:8080/ws`) |
 | `REACT_APP_GOOGLE_MAPS_API_KEY` | frontend | Optional; map picker and reverse geocoding. Keep it in `.env.local` and restrict it by referrer in Google Cloud |
+
+## Booking a specific buddy
+
+From Nearby or a buddy's profile, an elder can send a request to that buddy only. The buddy is notified and
+is the only one who sees the request and can accept or decline it. If the buddy declines, or the elder does not
+want to wait, **Ask other buddies** turns it into an open request for everyone nearby. That creates a new booking
+and keeps the original in the history. Without a chosen buddy, a request goes to all nearby buddies as before; a buddy who declines such an open request only hides it
+from their own list, and it stays open for everyone else.
+
+## Operations
+
+- Every response carries an `X-Correlation-Id` header (a valid one sent by the client is reused), and log lines
+  include it, so a report can be matched to the server logs.
+- Login, register and refresh are rate limited per client address and return `429` with `Retry-After`. The limiter
+  is in memory, so with several backend instances each one counts separately.
+- The API sends `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options` and `X-Frame-Options`
+  headers, plus `Strict-Transport-Security` on HTTPS. Swagger UI is excluded from the CSP so it keeps working.
 
 ## Notes and limitations
 
 - Login is **email + password** (phone OTP would need a paid SMS provider).
 - Payments run in **sandbox mode**; no real money moves. A real gateway can be added behind the `PaymentProvider` interface.
 - Profile photos are kept client-side only (no object storage yet).
-- A booking is accepted by any nearby buddy; the backend has no "book this specific buddy" yet.
 - Account deletion has no backend endpoint yet.
 
 ## CI
 
-GitHub Actions (`.github/workflows/backend-ci.yml`) builds the backend, runs the Testcontainers suite and builds the Docker image on every pull request touching `backend/`.
+GitHub Actions runs two workflows on every pull request:
+
+- `.github/workflows/backend-ci.yml` builds the backend, runs the Testcontainers suite and builds the Docker image when `backend/` changes.
+- `.github/workflows/frontend-ci.yml` installs with `npm ci`, runs the tests and builds the app when `frontend/` changes. The build currently tolerates lint warnings in the address and map screens.

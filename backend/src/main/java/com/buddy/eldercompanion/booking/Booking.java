@@ -76,6 +76,14 @@ public class Booking {
     @Column
     private Double longitude;
 
+    /** The buddy the elder asked for; null when the request is open to all nearby buddies. */
+    @Column(name = "requested_buddy_id")
+    private UUID requestedBuddyId;
+
+    /** The earlier directed booking this one was opened up from, if any. */
+    @Column(name = "reopened_from_id")
+    private UUID reopenedFromId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
