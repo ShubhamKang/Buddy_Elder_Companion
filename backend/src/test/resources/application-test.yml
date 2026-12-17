@@ -18,3 +18,9 @@ app:
     sweep-interval-ms: 3600000
   outbox:
     dispatch-interval-ms: 3600000
+
+  # Integration tests register and log in many users from one address; the
+  # rate limit has its own test that lowers this.
+  rate-limit:
+    auth:
+      max-requests: 100000
