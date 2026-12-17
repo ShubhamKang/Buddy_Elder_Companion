@@ -103,4 +103,4 @@ from their own list, and it stays open for everyone else.
 GitHub Actions runs two workflows on every pull request:
 
 - `.github/workflows/backend-ci.yml` builds the backend, runs the Testcontainers suite and builds the Docker image when `backend/` changes.
-- `.github/workflows/frontend-ci.yml` installs with `npm ci`, runs the tests and builds the app when `frontend/` changes. The build currently tolerates lint warnings in the address and map screens.
+- `.github/workflows/frontend-ci.yml` installs with `npm ci`, runs the tests and builds the app when `frontend/` changes. The build fails on lint warnings.
