@@ -1,6 +1,11 @@
 spring:
   application:
     name: elder-companion
+  servlet:
+    multipart:
+      # Photos and documents up to 5 MB each.
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/eldercompanion}
     username: ${DB_USERNAME:buddy}
@@ -39,6 +44,13 @@ server:
 
 # Application-specific security properties (JWT) — used from Phase 1 onward.
 app:
+  storage:
+    # Any S3-compatible server. The defaults match the seaweedfs service in docker-compose.
+    endpoint: ${APP_STORAGE_ENDPOINT:http://localhost:8333}
+    bucket: ${APP_STORAGE_BUCKET:buddy-documents}
+    region: ${APP_STORAGE_REGION:us-east-1}
+    access-key: ${APP_STORAGE_ACCESS_KEY:buddy}
+    secret-key: ${APP_STORAGE_SECRET_KEY:buddy-secret}
   rate-limit:
     auth:
       # Per client address, shared by login, register and refresh.

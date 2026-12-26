@@ -29,6 +29,24 @@ services:
       timeout: 3s
       retries: 10
 
+  # S3-compatible file storage for buddy photos and documents. Dev credentials live in
+  # docker/seaweedfs-s3.json (buddy / buddy-secret); change them for any real deployment.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.59
+    container_name: buddy-seaweedfs
+    command: server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "${S3_HOST_PORT:-8333}:8333"
+    volumes:
+      - buddy_s3data:/data
+      - ./docker/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      # SeaweedFS listens on the container address, not on localhost.
+      test: ["CMD-SHELL", "wget -qO- http://$$(hostname -i):9333/cluster/status >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   # The backend application. Kept behind the "app" profile so that
   # `docker compose up` starts only Postgres + Redis for local development,
   # while `docker compose --profile app up --build` runs the full stack.
@@ -42,12 +60,17 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/eldercompanion
       DB_USERNAME: buddy
       DB_PASSWORD: buddy
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      APP_STORAGE_ENDPOINT: http://seaweedfs:8333
+      APP_STORAGE_ACCESS_KEY: buddy
+      APP_STORAGE_SECRET_KEY: buddy-secret
       # Override in real deployments.
       APP_SECURITY_JWT_SECRET: ZmFrZS1kZXYtc2VjcmV0LWtleS1jaGFuZ2UtbWUtaW4tcHJvZHVjdGlvbi0xMjM0
     ports:
@@ -57,3 +80,4 @@ services:
 
 volumes:
   buddy_pgdata:
+  buddy_s3data:

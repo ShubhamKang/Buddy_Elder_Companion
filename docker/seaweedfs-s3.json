@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "buddy",
+      "credentials": [
+        { "accessKey": "buddy", "secretKey": "buddy-secret" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

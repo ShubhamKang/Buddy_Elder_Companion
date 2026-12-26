@@ -6,7 +6,7 @@
 
 **Architecture:** `FileStorage` interface (S3-compatible implementation, in-memory for tests), a `buddy_documents` table, upload and streaming endpoints with owner/admin access rules, approval gated on photo and ID proof, and frontend pages that load files with an authenticated request.
 
-**Tech stack:** Spring Boot 3.3, AWS SDK v2 S3, MinIO (compose and Testcontainers), React 18 with Testing Library.
+**Tech stack:** Spring Boot 3.3, AWS SDK v2 S3, SeaweedFS (compose), Adobe S3Mock (Testcontainers), React 18 with Testing Library.
 
 **Spec:** `docs/superpowers/specs/2026-12-26-buddy-document-uploads-design.md`
 
@@ -31,7 +31,7 @@
 
 ## Tasks
 
-1. **Storage module.** `storage` package: `FileStorage`, `StoredFile`, `InMemoryFileStorage` (test profile), `S3FileStorage` (+ bucket auto-create), `StorageProperties`; pom dependencies; `application.yml` and compose `minio` service. Test: `S3FileStorageIntegrationTest` against a MinIO Testcontainer (put, get, delete, missing key), unit test for `InMemoryFileStorage`.
+1. **Storage module.** `storage` package: `FileStorage`, `StoredFile`, `InMemoryFileStorage` (test profile), `S3FileStorage` (+ bucket auto-create), `StorageProperties`; pom dependencies; `application.yml` and compose `seaweedfs` service. Tests: one abstract `FileStorageContractTest` (put/get, missing key, delete, overwrite) run by `InMemoryFileStorageTest` and by `S3FileStorageIntegrationTest` against an S3Mock Testcontainer.
 2. **Upload API.** V16 migration, `BuddyDocument` entity and repository, `DocumentType`, `FileSniffer` (type from bytes), `BuddyDocumentService` (upload, replace, list, delete), `BuddyDocumentController`, 413 handler. Tests in `BuddyDocumentIntegrationTest`: validation matrix and replace-deletes-old-object.
 3. **Reading files.** `GET /buddies/{userId}/photo` and `GET /documents/{id}/content` with the access rules and cache headers, admin audit entry. Tests: access matrix, headers, audit.
 4. **Verification rules.** Approval gate, status resets on upload, `documents` in `BuddyVerificationResponse`. Update existing tests that approve buddies. Tests: gate, resets, response shape.

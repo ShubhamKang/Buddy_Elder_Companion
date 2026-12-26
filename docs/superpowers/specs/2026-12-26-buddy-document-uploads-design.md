@@ -33,7 +33,7 @@ browser, so no one else sees them.
 ## Approaches considered
 
 1. **Server disk (Docker volume).** Simplest, but free hosts wipe the disk on redeploy and it breaks with more than one server.
-2. **S3-compatible storage (chosen).** MinIO locally, any free S3-compatible service in production. One extra container and one dependency.
+2. **S3-compatible storage (chosen).** SeaweedFS locally, any free S3-compatible service in production. One extra container and one dependency. MinIO was the first choice, but its community server stopped publishing images in 2025 and the repository was archived in April 2026, so SeaweedFS replaces it. The code only speaks the S3 API, so the server can be swapped again.
 3. **Files inside PostgreSQL.** No new service, but free database tiers are small.
 
 ## Design
@@ -43,12 +43,12 @@ browser, so no one else sees them.
 `FileStorage` interface in package `storage`: `put(key, InputStream, size, contentType)`, `get(key)` returning
 `StoredFile(InputStream, contentType, size)`, and `delete(key)`.
 
-- `S3FileStorage`: AWS SDK v2 `S3Client` with a configurable endpoint and path-style access, so it works with MinIO and
+- `S3FileStorage`: AWS SDK v2 `S3Client` with a configurable endpoint and path-style access, so it works with SeaweedFS and
   other S3-compatible services. Creates the bucket at startup if it is missing.
 - `InMemoryFileStorage`: used in the `test` profile.
 - Settings: `app.storage.endpoint`, `bucket`, `region`, `access-key`, `secret-key`, from env vars
   `APP_STORAGE_ENDPOINT`, `APP_STORAGE_BUCKET`, `APP_STORAGE_REGION`, `APP_STORAGE_ACCESS_KEY`, `APP_STORAGE_SECRET_KEY`.
-- `docker-compose.yml` gets a `minio` service (health check, named volume, host port `MINIO_HOST_PORT`, default 9000)
+- `docker-compose.yml` gets a `seaweedfs` service (`chrislusf/seaweedfs:4.59`, `server -s3`, named volume, host port `S3_HOST_PORT`, default 8333)
   and the app gets the matching variables. Dev credentials are placeholders and the README says to change them.
 - Object keys are `buddies/<buddyId>/<random uuid>` with no file name or extension.
 
@@ -93,7 +93,7 @@ An admin opening an `ID_PROOF` or `SUPPORTING` document writes an audit log entr
 
 ### Tests (written first)
 
-- Backend: upload validation (type by content, wrong extension, too large, PDF as photo, sixth supporting document); access matrix (owner, other buddy, elder, admin, signed-out) for content and photo; replacing deletes the old object; approval rule; resubmission status changes; audit entry on admin view; `S3FileStorage` against a MinIO Testcontainer.
+- Backend: upload validation (type by content, wrong extension, too large, PDF as photo, sixth supporting document); access matrix (owner, other buddy, elder, admin, signed-out) for content and photo; replacing deletes the old object; approval rule; resubmission status changes; audit entry on admin view; one contract test run against both storage implementations, with `S3FileStorage` tested against an S3Mock Testcontainer.
 - Frontend: documents page upload and errors, `Avatar` photo and fallback, admin card with and without documents.
 - Both full suites stay green.
 
