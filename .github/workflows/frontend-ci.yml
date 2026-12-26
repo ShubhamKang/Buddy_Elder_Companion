@@ -36,10 +36,8 @@ jobs:
         env:
           CI: 'true'
 
-      # CI=false: the build still fails on compile errors, but existing lint
-      # warnings (address and map screens) do not fail it. Switch to 'true'
-      # once those warnings are cleaned up.
+      # CI=true makes the build fail on lint warnings as well as compile errors.
       - name: Build
         run: npm run build
         env:
-          CI: 'false'
+          CI: 'true'

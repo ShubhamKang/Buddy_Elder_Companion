@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import locationService from '../services/locationService';
 // Lightweight web shims to avoid external/native deps in web build
 // Provided via frontend/.env.local (gitignored); see .env.example.
@@ -39,7 +39,7 @@ const Map = ({ onLocationSelect, onClose }) => {
   const [showHighAccuracyDialog, setShowHighAccuracyDialog] = useState(false);
   const [isCapacitorApp, setIsCapacitorApp] = useState(false);
   const [locationAttempts, setLocationAttempts] = useState(0);
-  const [enableHighAccuracy, setEnableHighAccuracy] = useState(false);
+  const [enableHighAccuracy] = useState(false);
   const [isPermanentlyDenied, setIsPermanentlyDenied] = useState(false);
   
   // Simple toast notification
@@ -173,49 +173,6 @@ const Map = ({ onLocationSelect, onClose }) => {
     }
     
     setLocationLoading(false);
-  };
-
-  // Browser location request (fallback)
-  const requestBrowserLocation = () => {
-    if (!navigator.geolocation) {
-      showToast('Location not supported on this device', 'error');
-      return;
-    }
-    
-    setLocationLoading(true);
-    console.log('🌐 Requesting browser location...');
-    
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          console.log('✅ Browser location obtained:', position);
-          await processLocationSuccess(position);
-        } catch (error) {
-          console.error('Address fetch error:', error);
-          showToast('Location detected but address could not be found', 'info');
-        }
-        setLocationLoading(false);
-      },
-      (error) => {
-        console.error('❌ Browser location error:', error);
-        setLocationLoading(false);
-        
-        if (error.code === 1) { // PERMISSION_DENIED
-          setShowLocationDialog(true);
-        } else if (error.code === 2) { // POSITION_UNAVAILABLE
-          showToast('📡 Location not available. Please check your location settings.', 'error');
-        } else if (error.code === 3) { // TIMEOUT
-          showToast('⏱️ Location request timed out. Please try again.', 'error');
-        } else {
-          showToast('❌ Unable to get location. Please try again or search manually.', 'error');
-        }
-      },
-      {
-        enableHighAccuracy: enableHighAccuracy,
-        timeout: enableHighAccuracy ? 20000 : 15000,
-        maximumAge: 60000
-      }
-    );
   };
 
   // Process successful location - shared function with enhanced address resolution
@@ -450,6 +407,9 @@ const Map = ({ onLocationSelect, onClose }) => {
       
       console.log('🧹 Cleanup completed');
     };
+    // The map is built once on mount. Re-running this effect whenever the pin moves
+    // (currentPosition) would tear down and rebuild the whole Google map on every click.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const updateAddressFromCoordinates = async (position) => {
@@ -712,31 +672,6 @@ const Map = ({ onLocationSelect, onClose }) => {
       showToast('Please enable location permission for DhipyCare in device settings', 'info');
       startPermissionMonitoring();
     }
-  };
-
-  // Show manual settings instructions as fallback
-  const showManualSettingsInstructions = () => {
-    const platform = Capacitor.getPlatform();
-    let instructions = '';
-    
-    if (platform === 'android') {
-      instructions = 'Manual: Settings → Apps → DhipyCare → Permissions → Location → Allow';
-    } else if (platform === 'ios') {
-      instructions = 'Manual: Settings → Privacy → Location → DhipyCare → While Using App';
-    } else {
-      instructions = 'Please enable location permission for DhipyCare in device settings';
-    }
-    
-    console.log('📖 Manual instructions:', instructions);
-    showToast(instructions, 'info');
-    
-    // Show dialog with detailed steps
-    setTimeout(() => {
-      setShowLocationDialog(true);
-    }, 2000);
-    
-    // Still start monitoring in case user manually goes to settings
-    startPermissionMonitoring();
   };
 
   // Start monitoring for permission changes (auto detection) - Enhanced
@@ -1172,32 +1107,6 @@ const Map = ({ onLocationSelect, onClose }) => {
     );
   };
 
-  // Simple app resume handler - reset flags when permission granted after settings
-  useEffect(() => {
-    if (!isCapacitorApp) return;
-    
-    const handleAppStateChange = async (state) => {
-      if (state.isActive && isPermanentlyDenied) {
-        console.log('📱 App resumed - checking if location was enabled in settings');
-        
-        try {
-          const permission = await Geolocation.checkPermissions();
-          if (permission.location === 'granted') {
-            console.log('✅ Location now enabled - resetting flags');
-            setIsPermanentlyDenied(false);
-            setShowLocationDialog(false);
-            showToast('🎉 Location enabled! आप अब current location use कर सकते हैं।', 'success');
-          }
-        } catch (error) {
-          console.log('Error checking permission on app resume:', error);
-        }
-      }
-    };
-    
-    // Web build: no-op
-    return () => {};
-  }, [isCapacitorApp, isPermanentlyDenied]);
-
   // DEBOUNCED SEARCH - triggers real-time autocomplete
   const handleInputChange = (value) => {
     console.log('🔍 handleInputChange called with:', value);
@@ -1501,6 +1410,7 @@ const Map = ({ onLocationSelect, onClose }) => {
           <div
             key={suggestion.placeId}
             role="option"
+            aria-selected="false"
             onClick={() => handleSuggestionSelect(suggestion)}
             onMouseDown={(e) => {
               // FIX: Prevent blur event when clicking suggestions

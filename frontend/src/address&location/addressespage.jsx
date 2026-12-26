@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { addressesApi } from '../api/profiles';
 import { useAuth } from '../auth/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -20,36 +20,6 @@ const mapAddress = (a) => ({
 });
 
 console.log('Environment:', process.env.NODE_ENV);
-
-const AddressesWrapper = () => {
-  try {
-    return <Addresses />;
-  } catch (error) {
-    console.error('Error in Addresses component:', error);
-    
-    // More detailed error in development
-    if (process.env.NODE_ENV === 'development') {
-      console.error('Error stack:', error.stack);
-      console.error('Error details:', error);
-    }
-    
-    return (
-      <div style={{ padding: '20px', textAlign: 'center' }}>
-        <h2>Error Loading Addresses</h2>
-        <p>Something went wrong. Please refresh the page.</p>
-        {process.env.NODE_ENV === 'development' && (
-          <details style={{ marginTop: '10px', textAlign: 'left' }}>
-            <summary>Error Details (Development)</summary>
-            <pre style={{ background: '#f5f5f5', padding: '10px', fontSize: '12px' }}>
-              {error.toString()}
-            </pre>
-          </details>
-        )}
-        <button onClick={() => window.location.reload()}>Refresh Page</button>
-      </div>
-    );
-  }
-};
 
 const Addresses = () => {
   const { user } = useAuth();
@@ -74,15 +44,8 @@ const Addresses = () => {
   const isLocationSelectMode = new URLSearchParams(location.search).get('mode') === 'location';
   const returnPage = new URLSearchParams(location.search).get('return');
 
-  useEffect(() => {
-    // Always call hooks unconditionally; guard inside
-    if (user) {
-      loadAddresses();
-    }
-  }, [user]);
-
   // Load addresses from the REST API
-  const loadAddresses = async () => {
+  const loadAddresses = useCallback(async () => {
     if (!user) {
       console.log('No user in loadAddresses');
       return;
@@ -101,7 +64,14 @@ const Addresses = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    // Always call hooks unconditionally; guard inside
+    if (user) {
+      loadAddresses();
+    }
+  }, [user, loadAddresses]);
 
   // Handle address selection in select mode
   const handleSelectAddress = async (address) => {
@@ -668,4 +638,4 @@ const Addresses = () => {
   );
 };
 
-export default AddressesWrapper; 
+export default Addresses; 
