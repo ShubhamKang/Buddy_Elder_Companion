@@ -7,24 +7,19 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Persists and serves in-app notifications, and records matching outbox rows for
- * out-of-band delivery — both written in the same transaction as handling a
- * {@link NotificationEvent}.
+ * Persists and serves in-app notifications. Emails for selected events are queued
+ * separately (see {@code com.buddy.eldercompanion.email}).
  */
 @Service
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
-    private final OutboxEventRepository outboxEventRepository;
 
-    public NotificationService(NotificationRepository notificationRepository,
-                               OutboxEventRepository outboxEventRepository) {
+    public NotificationService(NotificationRepository notificationRepository) {
         this.notificationRepository = notificationRepository;
-        this.outboxEventRepository = outboxEventRepository;
     }
 
     @Transactional
@@ -35,13 +30,6 @@ public class NotificationService {
                 .title(event.title())
                 .body(event.body())
                 .read(false)
-                .build());
-        outboxEventRepository.save(OutboxEvent.builder()
-                .aggregateType("NOTIFICATION")
-                .aggregateId(event.aggregateId())
-                .eventType(event.type())
-                .payload(buildPayload(event))
-                .processed(false)
                 .build());
     }
 
@@ -63,14 +51,5 @@ public class NotificationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Notification not found"));
         n.setRead(true);
         return NotificationResponse.from(notificationRepository.save(n));
-    }
-
-    private String buildPayload(NotificationEvent event) {
-        // Compact, dependency-free payload. A real impl might store JSON.
-        return "user=" + event.userId()
-                + ";type=" + event.type()
-                + ";title=" + event.title()
-                + ";body=" + (event.body() == null ? "" : event.body())
-                + ";at=" + Instant.now();
     }
 }

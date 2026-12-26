@@ -8,9 +8,10 @@ public record EmergencyContactResponse(
         UUID id,
         String name,
         String phone,
-        String relationship
+        String relationship,
+        String email
 ) {
     public static EmergencyContactResponse from(EmergencyContact c) {
-        return new EmergencyContactResponse(c.getId(), c.getName(), c.getPhone(), c.getRelationship());
+        return new EmergencyContactResponse(c.getId(), c.getName(), c.getPhone(), c.getRelationship(), c.getEmail());
     }
 }

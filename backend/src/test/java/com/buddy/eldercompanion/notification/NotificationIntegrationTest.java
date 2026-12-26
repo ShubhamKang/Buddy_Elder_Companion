@@ -8,15 +8,14 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Phase 8 integration tests: event-driven in-app notifications and the
- * transactional outbox dispatcher.
+ * Phase 8 integration tests: event-driven in-app notifications. Email delivery is
+ * covered by the tests in the email package.
  */
 @AutoConfigureMockMvc
 class NotificationIntegrationTest extends AbstractIntegrationTest {
@@ -26,9 +25,6 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @Autowired
-    private OutboxDispatcher outboxDispatcher;
 
     private String register(String email, String role) throws Exception {
         String body = """
@@ -87,30 +83,5 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer " + buddy))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
-    }
-
-    @Test
-    void outboxDispatcherDeliversAndMarksProcessed() throws Exception {
-        String elder = register("outbox-elder@example.com", "ELDER");
-        String buddy = register("outbox-buddy@example.com", "BUDDY");
-
-        String resp = mockMvc.perform(post("/api/v1/bookings")
-                        .header("Authorization", "Bearer " + elder)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"INSTANT\",\"city\":\"Pune\"}"))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        String bookingId = objectMapper.readTree(resp).get("id").asText();
-        mockMvc.perform(post("/api/v1/bookings/" + bookingId + "/accept").header("Authorization", "Bearer " + buddy))
-                .andExpect(status().isOk());
-
-        // At least the one event we just produced should be dispatched.
-        int dispatched = outboxDispatcher.dispatchPending();
-        assertThat(dispatched).isGreaterThanOrEqualTo(1);
-
-        // Processed rows are not redelivered: a run that finds no pending rows
-        // returns 0. (Other test classes may add rows, so we only assert that
-        // dispatching is safe to call repeatedly without error.)
-        int second = outboxDispatcher.dispatchPending();
-        assertThat(second).isGreaterThanOrEqualTo(0);
     }
 }

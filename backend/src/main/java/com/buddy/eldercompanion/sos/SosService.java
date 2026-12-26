@@ -1,6 +1,8 @@
 package com.buddy.eldercompanion.sos;
 
 import com.buddy.eldercompanion.common.PageResponse;
+import com.buddy.eldercompanion.email.EmailNotifications;
+import com.buddy.eldercompanion.email.EmailRecipient;
 import com.buddy.eldercompanion.exception.BusinessRuleException;
 import com.buddy.eldercompanion.exception.ResourceNotFoundException;
 import com.buddy.eldercompanion.notification.NotificationEvent;
@@ -32,15 +34,18 @@ public class SosService {
     private final SosAlertRepository alertRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final EmailNotifications emailNotifications;
 
     public SosService(EmergencyContactRepository contactRepository,
                       SosAlertRepository alertRepository,
                       UserRepository userRepository,
-                      ApplicationEventPublisher eventPublisher) {
+                      ApplicationEventPublisher eventPublisher,
+                      EmailNotifications emailNotifications) {
         this.contactRepository = contactRepository;
         this.alertRepository = alertRepository;
         this.userRepository = userRepository;
         this.eventPublisher = eventPublisher;
+        this.emailNotifications = emailNotifications;
     }
 
     // ----- Emergency contacts -----
@@ -52,6 +57,7 @@ public class SosService {
                 .name(request.name())
                 .phone(request.phone())
                 .relationship(request.relationship())
+                .email(request.email() == null || request.email().isBlank() ? null : request.email().trim())
                 .build();
         return EmergencyContactResponse.from(contactRepository.save(contact));
     }
@@ -106,6 +112,14 @@ public class SosService {
                     "Alerting " + contact.getName() + " (" + contact.getPhone() + ")",
                     body, alert.getId()));
         }
+
+        // Email every admin and every contact who has an email address.
+        List<EmailRecipient> emailable = contacts.stream()
+                .filter(c -> c.getEmail() != null && !c.getEmail().isBlank())
+                .map(c -> new EmailRecipient(c.getEmail(), c.getName()))
+                .toList();
+        emailNotifications.sosRaised(elderId, alert.getId(), alert.getLatitude(), alert.getLongitude(),
+                alert.getNote(), alert.getCreatedAt() != null ? alert.getCreatedAt() : Instant.now(), emailable);
 
         return SosAlertResponse.from(alert, contacts.size());
     }

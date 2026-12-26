@@ -17,7 +17,7 @@ import {
 } from '../utils/format';
 
 const RELATIONSHIPS = ['Family', 'Friend', 'Neighbour', 'Doctor', 'Other'];
-const EMPTY_FORM = { name: '', phone: '', relationship: 'Family' };
+const EMPTY_FORM = { name: '', phone: '', relationship: 'Family', email: '' };
 
 const mapLink = (lat, lng) =>
   `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`;
@@ -140,10 +140,16 @@ export default function Sos() {
     const phone = form.phone.trim();
     if (!name) return setFormError('Please enter a name.');
     if (!/^\+?[0-9\s-]{7,15}$/.test(phone)) return setFormError('Please enter a valid phone number.');
+    const email = form.email.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return setFormError('Please enter a valid email address, or leave it empty.');
+    }
     setFormError('');
     setAdding(true);
     try {
-      await sosApi.addContact({ name, phone, relationship: form.relationship });
+      const body = { name, phone, relationship: form.relationship };
+      if (email) body.email = email;
+      await sosApi.addContact(body);
       toast('Contact added', 'success');
       setForm(EMPTY_FORM);
       await refresh();
@@ -252,6 +258,9 @@ export default function Sos() {
           <Banner type="warn">Add at least one emergency contact so we can alert someone you trust.</Banner>
         )}
         {contactCount > 0 && (
+          <p className="ui-small ui-muted">Contacts with an email address are also emailed your location when you send an SOS.</p>
+        )}
+        {contactCount > 0 && (
           <div className="ui-card">
             {contacts.map((c) => (
               <div key={c.id} className="sos-contact">
@@ -259,6 +268,7 @@ export default function Sos() {
                 <div className="ui-grow">
                   <div className="ui-strong ui-clip">{c.name}</div>
                   <a className="sos-phone" href={`tel:${c.phone}`}>📞 {c.phone}</a>
+                  {c.email ? <div className="ui-small ui-muted ui-clip">{c.email}</div> : null}
                 </div>
                 {c.relationship ? <span className="ui-chip info">{c.relationship}</span> : null}
                 <button
@@ -299,6 +309,21 @@ export default function Sos() {
               placeholder="+91 98765 43210"
             />
             <div className="ui-hint">Include the country code, e.g. +91.</div>
+          </div>
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="sos-email">Email (optional)</label>
+            <input
+              id="sos-email"
+              className="ui-input"
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              maxLength={254}
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="anita@example.com"
+            />
+            <div className="ui-hint">If you add an email, this contact gets your SOS and location by email.</div>
           </div>
           <div className="ui-field">
             <label className="ui-label" htmlFor="sos-rel">Relationship</label>
