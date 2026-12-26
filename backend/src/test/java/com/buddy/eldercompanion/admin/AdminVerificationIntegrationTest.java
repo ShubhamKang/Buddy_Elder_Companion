@@ -6,9 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -55,6 +57,21 @@ class AdminVerificationIntegrationTest extends AbstractIntegrationTest {
         return objectMapper.readTree(resp).get("id").asText();
     }
 
+    /** Approval needs a photo and an ID proof on file. Only the leading bytes matter to the server. */
+    private void uploadEvidence(String buddyToken) throws Exception {
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3};
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
+        mockMvc.perform(multipart("/api/v1/buddies/me/documents")
+                        .file(new MockMultipartFile("file", "me.jpg", "image/jpeg", jpeg))
+                        .param("type", "PHOTO").header("Authorization", "Bearer " + buddyToken))
+                .andExpect(status().isCreated());
+        mockMvc.perform(multipart("/api/v1/buddies/me/documents")
+                        .file(new MockMultipartFile("file", "id.png", "image/png", png))
+                        .param("type", "ID_PROOF").param("label", "Aadhaar card")
+                        .header("Authorization", "Bearer " + buddyToken))
+                .andExpect(status().isCreated());
+    }
+
     @Test
     void adminApprovesBuddyVerificationAndAuditIsRecorded() throws Exception {
         String admin = loginAdmin();
@@ -66,6 +83,8 @@ class AdminVerificationIntegrationTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"bio\":\"b\",\"skills\":\"cooking\",\"hourlyRate\":120.00,\"yearsExperience\":3,\"available\":true}"))
                 .andExpect(status().isOk());
+
+        uploadEvidence(buddy);
 
         // Admin sees the buddy among pending verifications.
         mockMvc.perform(get("/api/v1/admin/verifications/pending").param("size", "200")

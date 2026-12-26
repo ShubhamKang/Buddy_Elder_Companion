@@ -5,6 +5,8 @@ import com.buddy.eldercompanion.exception.BusinessRuleException;
 import com.buddy.eldercompanion.exception.InvalidUploadException;
 import com.buddy.eldercompanion.exception.PayloadTooLargeException;
 import com.buddy.eldercompanion.exception.ResourceNotFoundException;
+import com.buddy.eldercompanion.profile.BuddyProfileRepository;
+import com.buddy.eldercompanion.profile.VerificationStatus;
 import com.buddy.eldercompanion.storage.FileStorage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,10 +36,13 @@ public class BuddyDocumentService {
 
     private final BuddyDocumentRepository repository;
     private final FileStorage storage;
+    private final BuddyProfileRepository profileRepository;
 
-    public BuddyDocumentService(BuddyDocumentRepository repository, FileStorage storage) {
+    public BuddyDocumentService(BuddyDocumentRepository repository, FileStorage storage,
+                                BuddyProfileRepository profileRepository) {
         this.repository = repository;
         this.storage = storage;
+        this.profileRepository = profileRepository;
     }
 
     @Transactional
@@ -61,6 +66,7 @@ public class BuddyDocumentService {
             BuddyDocument saved = type.isSingleSlot()
                     ? replaceOrCreate(buddyId, type, cleanLabel, newKey, detected, bytes.length)
                     : repository.saveAndFlush(newDocument(buddyId, type, cleanLabel, newKey, detected, bytes.length));
+            backToReviewIfNeeded(buddyId, type);
             return BuddyDocumentResponse.from(saved);
         } catch (DataIntegrityViolationException e) {
             storage.delete(newKey);
@@ -89,6 +95,22 @@ public class BuddyDocumentService {
     }
 
     // ----- helpers -----
+
+    /**
+     * New evidence needs a fresh look: a rejected buddy who uploads goes back to the pending queue,
+     * and an approved buddy who changes their ID proof does too. Other uploads leave the status alone.
+     */
+    private void backToReviewIfNeeded(UUID buddyId, DocumentType type) {
+        profileRepository.findById(buddyId).ifPresent(profile -> {
+            VerificationStatus current = profile.getVerificationStatus();
+            boolean reopen = current == VerificationStatus.REJECTED
+                    || (current == VerificationStatus.APPROVED && type == DocumentType.ID_PROOF);
+            if (reopen) {
+                profile.setVerificationStatus(VerificationStatus.PENDING);
+                profileRepository.save(profile);
+            }
+        });
+    }
 
     private BuddyDocument replaceOrCreate(UUID buddyId, DocumentType type, String label, String newKey,
                                           DetectedFileType detected, long size) {
