@@ -135,7 +135,10 @@ public class CareService {
         return fired;
     }
 
+    // Transactional here as well: calling sweep() from inside this class bypasses the proxy,
+    // and queuing emails requires a transaction.
     @Scheduled(fixedDelayString = "${app.care.sweep-interval-ms:30000}")
+    @Transactional
     public void scheduledSweep() {
         sweep();
     }

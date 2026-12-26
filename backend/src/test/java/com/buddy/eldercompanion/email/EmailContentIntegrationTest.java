@@ -145,6 +145,25 @@ class EmailContentIntegrationTest extends DocumentTestSupport {
     }
 
     @Test
+    void theScheduledSweepQueuesTheReminderEmailAndMarksTheReminderSent() throws Exception {
+        // The scheduler calls scheduledSweep(), not sweep(); this must run in a transaction too.
+        String elder = register("ELDER", "Asha Rao");
+        mockMvc.perform(post("/api/v1/care/reminders").header("Authorization", auth(elder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"MEDICATION\",\"message\":\"Evening tablet\",\"remindAt\":\"2026-01-05T03:30:00Z\"}"))
+                .andExpect(status().isCreated());
+
+        careService.scheduledSweep();
+        careService.scheduledSweep();
+
+        assertThat(onlyEmailFor(emailOf(elder)).getSubject()).isEqualTo("Medication reminder");
+        mockMvc.perform(get("/api/v1/care/reminders").header("Authorization", auth(elder)))
+                .andExpect(jsonPath("$.content[0].sent").value(true));
+        mockMvc.perform(get("/api/v1/notifications").header("Authorization", auth(elder)))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
     void anAppointmentReminderSaysItIsAnAppointment() throws Exception {
         String elder = register("ELDER", "Asha Rao");
         mockMvc.perform(post("/api/v1/care/reminders").header("Authorization", auth(elder))
