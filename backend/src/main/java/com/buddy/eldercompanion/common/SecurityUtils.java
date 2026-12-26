@@ -21,4 +21,11 @@ public final class SecurityUtils {
         }
         return UUID.fromString(authentication.getName());
     }
+
+    /** True if the current user has the given role (without the {@code ROLE_} prefix). */
+    public static boolean hasRole(String role) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> ("ROLE_" + role).equals(a.getAuthority()));
+    }
 }
