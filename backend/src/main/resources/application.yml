@@ -1,6 +1,18 @@
 spring:
   application:
     name: elder-companion
+  mail:
+    # Only used when app.mail.provider=smtp. Locally this is the mailpit service (port 1025).
+    host: ${SPRING_MAIL_HOST:}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SPRING_MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SPRING_MAIL_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   servlet:
     multipart:
       # Photos and documents up to 5 MB each.
@@ -44,6 +56,16 @@ server:
 
 # Application-specific security properties (JWT) — used from Phase 1 onward.
 app:
+  mail:
+    # log (default: writes a short line per email), smtp (spring.mail.* below) or brevo (HTTPS API).
+    provider: ${APP_MAIL_PROVIDER:log}
+    from: ${APP_MAIL_FROM:}
+    from-name: ${APP_MAIL_FROM_NAME:Buddy}
+    # Base URL of the web app, used for links in emails.
+    public-url: ${APP_PUBLIC_URL:http://localhost:3000}
+    dispatch-interval-ms: ${APP_MAIL_DISPATCH_INTERVAL_MS:10000}
+    brevo:
+      api-key: ${APP_MAIL_BREVO_API_KEY:}
   storage:
     # Any S3-compatible server. The defaults match the seaweedfs service in docker-compose.
     endpoint: ${APP_STORAGE_ENDPOINT:http://localhost:8333}
