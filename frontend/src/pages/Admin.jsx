@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Avatar from '../components/ui/Avatar';
 import StatusChip from '../components/ui/StatusChip';
+import VerificationCard from '../components/VerificationCard';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { Banner, EmptyState, ListSkeleton, PageLoader, Spinner } from '../components/ui/States';
 import { useToast } from '../components/ui/Toast';
@@ -204,30 +205,7 @@ function Verifications() {
     <>
       <ListShell list={list} empty={<EmptyState icon="🎉" title="No pending verifications" text="All buddies are reviewed." />}>
         {list.items.map((v) => (
-          <div key={v.userId} className="ui-card">
-            <div className="ui-row">
-              <Avatar name={v.fullName} />
-              <div className="ui-grow">
-                <div className="ui-strong">{v.fullName}</div>
-                <div className="ui-small ui-muted" style={{ fontSize: 13 }}>💼 {v.yearsExperience ?? 0} yrs experience</div>
-              </div>
-            </div>
-            {v.skills && (
-              <div className="ad-pills">
-                {v.skills.split(',').map((s) => s.trim()).filter(Boolean).map((s) => (
-                  <span key={s} className="ad-pill">{s}</span>
-                ))}
-              </div>
-            )}
-            <div className="ui-btn-group" style={{ marginTop: 12 }}>
-              <button type="button" className="ui-btn ui-btn-success" style={{ minHeight: 44 }} onClick={() => setPending({ v, approve: true })}>
-                ✔️ Approve
-              </button>
-              <button type="button" className="ui-btn ui-btn-danger" style={{ minHeight: 44 }} onClick={() => setPending({ v, approve: false })}>
-                ✖️ Reject
-              </button>
-            </div>
-          </div>
+          <VerificationCard key={v.userId} v={v} onDecide={(approve) => setPending({ v, approve })} />
         ))}
       </ListShell>
       <ConfirmModal
