@@ -37,6 +37,11 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Sign In' })).toBeInTheDocument();
   });
 
+  it('redirects the buddy documents page to sign-in when signed out', async () => {
+    renderApp('/buddy/documents');
+    expect(await screen.findByRole('button', { name: 'Sign In' })).toBeInTheDocument();
+  });
+
   it('redirects unknown paths to sign-in', async () => {
     renderApp('/no-such-page');
     expect(await screen.findByRole('button', { name: 'Sign In' })).toBeInTheDocument();

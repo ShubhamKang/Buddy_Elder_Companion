@@ -162,14 +162,16 @@ export default function BuddyDashboard() {
             )}
             {profile?.verificationStatus === 'PENDING' && (
               <Banner type="info" icon="⏳">
-                Your profile is being reviewed. You can start taking requests once approved.
+                Your profile is being reviewed. You can start taking requests once approved.{' '}
+                <Link to="/buddy/documents" className="ui-strong">Manage documents</Link>
               </Banner>
             )}
             {profile?.verificationStatus === 'REJECTED' && (
               <Banner type="error">
                 Your verification was not approved.
                 {profile.verificationNote ? ` Note: ${profile.verificationNote}` : ''}{' '}
-                <Link to="/buddy-info" className="ui-strong">Update profile</Link>
+                <Link to="/buddy-info" className="ui-strong">Update profile</Link>{' '}
+                <Link to="/buddy/documents" className="ui-strong">Upload new documents</Link>
               </Banner>
             )}
 
