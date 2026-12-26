@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Shared helpers for the buddy document tests: users, tokens, sample files and uploads. */
 @AutoConfigureMockMvc
-abstract class DocumentTestSupport extends AbstractIntegrationTest {
+public abstract class DocumentTestSupport extends AbstractIntegrationTest {
 
     @Autowired
     protected MockMvc mockMvc;

@@ -6,6 +6,7 @@ import com.buddy.eldercompanion.care.dto.CreateReminderRequest;
 import com.buddy.eldercompanion.care.dto.ReminderResponse;
 import com.buddy.eldercompanion.common.PageResponse;
 import com.buddy.eldercompanion.exception.ResourceNotFoundException;
+import com.buddy.eldercompanion.email.EmailNotifications;
 import com.buddy.eldercompanion.notification.NotificationEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
@@ -28,13 +29,16 @@ public class CareService {
     private final ReminderRepository reminderRepository;
     private final CarePlanRepository carePlanRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final EmailNotifications emailNotifications;
 
     public CareService(ReminderRepository reminderRepository,
                        CarePlanRepository carePlanRepository,
-                       ApplicationEventPublisher eventPublisher) {
+                       ApplicationEventPublisher eventPublisher,
+                       EmailNotifications emailNotifications) {
         this.reminderRepository = reminderRepository;
         this.carePlanRepository = carePlanRepository;
         this.eventPublisher = eventPublisher;
+        this.emailNotifications = emailNotifications;
     }
 
     // ----- Reminders -----
@@ -110,6 +114,8 @@ public class CareService {
             eventPublisher.publishEvent(new NotificationEvent(
                     r.getElderId(), "REMINDER_" + r.getType().name(),
                     "Reminder: " + r.getType().name().toLowerCase(), r.getMessage(), r.getId()));
+            emailNotifications.reminderDue(r.getElderId(), r.getType().name().toLowerCase(), r.getMessage(),
+                    r.getRemindAt(), r.getId());
             r.setSent(true);
             fired++;
         }
@@ -120,6 +126,7 @@ public class CareService {
             eventPublisher.publishEvent(new NotificationEvent(
                     p.getElderId(), "CARE_PLAN", "Care plan due: " + p.getTitle(),
                     "Recurring care: " + p.getTitle(), p.getId()));
+            emailNotifications.carePlanDue(p.getElderId(), p.getTitle(), p.getNextRunAt(), p.getId());
             p.setNextRunAt(p.getCadence().advance(p.getNextRunAt()));
             fired++;
         }

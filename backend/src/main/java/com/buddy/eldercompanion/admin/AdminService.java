@@ -16,6 +16,7 @@ import com.buddy.eldercompanion.document.BuddyDocument;
 import com.buddy.eldercompanion.document.BuddyDocumentRepository;
 import com.buddy.eldercompanion.document.DocumentType;
 import com.buddy.eldercompanion.document.dto.BuddyDocumentResponse;
+import com.buddy.eldercompanion.email.EmailNotifications;
 import com.buddy.eldercompanion.profile.VerificationStatus;
 import com.buddy.eldercompanion.user.UserDirectory;
 import com.buddy.eldercompanion.user.UserRepository;
@@ -44,6 +45,7 @@ public class AdminService {
     private final ApplicationEventPublisher eventPublisher;
     private final UserDirectory userDirectory;
     private final BuddyDocumentRepository buddyDocumentRepository;
+    private final EmailNotifications emailNotifications;
 
     public AdminService(UserRepository userRepository,
                         BookingRepository bookingRepository,
@@ -51,7 +53,8 @@ public class AdminService {
                         AuditLogRepository auditLogRepository,
                         ApplicationEventPublisher eventPublisher,
                         UserDirectory userDirectory,
-                        BuddyDocumentRepository buddyDocumentRepository) {
+                        BuddyDocumentRepository buddyDocumentRepository,
+                        EmailNotifications emailNotifications) {
         this.userRepository = userRepository;
         this.bookingRepository = bookingRepository;
         this.buddyProfileRepository = buddyProfileRepository;
@@ -59,6 +62,7 @@ public class AdminService {
         this.eventPublisher = eventPublisher;
         this.userDirectory = userDirectory;
         this.buddyDocumentRepository = buddyDocumentRepository;
+        this.emailNotifications = emailNotifications;
     }
 
     @Transactional(readOnly = true)
@@ -125,6 +129,8 @@ public class AdminService {
                 "Your verification was " + newStatus.name().toLowerCase(),
                 request.note(),
                 buddyUserId));
+
+        emailNotifications.verificationDecided(buddyUserId, request.approve(), request.note());
 
         List<BuddyDocumentResponse> documents = buddyDocumentRepository
                 .findByBuddyIdOrderByCreatedAtAsc(buddyUserId).stream().map(BuddyDocumentResponse::from).toList();

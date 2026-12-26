@@ -42,6 +42,10 @@ public class EmergencyContact {
     @Column
     private String relationship;
 
+    /** Optional; used to email this contact when the elder raises an SOS. */
+    @Column(length = 254)
+    private String email;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
