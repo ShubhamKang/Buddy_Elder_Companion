@@ -16,7 +16,7 @@ spring:
 app:
   care:
     sweep-interval-ms: 3600000
-  outbox:
+  mail:
     dispatch-interval-ms: 3600000
 
   # Integration tests register and log in many users from one address; the
