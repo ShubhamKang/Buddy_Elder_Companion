@@ -190,7 +190,7 @@ export default function Bookings() {
               const showActions = isBuddy && tab === 'open' && b.status === 'REQUESTED';
               return (
                 <div key={b.id} className="ui-item" role="button" tabIndex={0} onClick={() => navigate(`/bookings/${b.id}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/bookings/${b.id}`)}>
-                  {other ? <Avatar name={other} /> : <div className="bk-placeholder" aria-hidden="true">🕒</div>}
+                  {other ? <Avatar name={other} photoOf={isBuddy ? null : b.buddyId} /> : <div className="bk-placeholder" aria-hidden="true">🕒</div>}
                   <div className="ui-col ui-grow" style={{ minWidth: 0 }}>
                     <div className="ui-item-title ui-clip">{title}</div>
                     <div className="ui-item-sub">{other || unassignedLabel(b)}</div>

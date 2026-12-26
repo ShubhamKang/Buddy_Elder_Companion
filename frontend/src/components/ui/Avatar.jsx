@@ -1,5 +1,7 @@
 import React from 'react';
 import { initials } from '../../utils/format';
+import { useAuthedBlob } from '../../hooks/useAuthedBlob';
+import { photoPath } from '../../api/documents';
 
 const GRADIENTS = [
   'linear-gradient(135deg,#667eea,#764ba2)',
@@ -16,8 +18,15 @@ const pick = (seed = '') => {
   return GRADIENTS[hash % GRADIENTS.length];
 };
 
-/** Initials avatar with a deterministic gradient (no image upload needed). */
-export default function Avatar({ name = '', size = '', className = '' }) {
+/**
+ * Initials avatar with a deterministic gradient. Pass `photoOf` (a buddy's user id) to show their
+ * uploaded photo instead; the initials stay while it loads and when the buddy has no photo.
+ */
+export default function Avatar({ name = '', size = '', className = '', photoOf = null }) {
+  const { url } = useAuthedBlob(photoOf ? photoPath(photoOf) : null);
+  if (url) {
+    return <img className={`ui-avatar ui-avatar-photo ${size ? `ui-${size}` : ''} ${className}`} src={url} alt="" />;
+  }
   return (
     <div
       className={`ui-avatar ${size ? `ui-${size}` : ''} ${className}`}

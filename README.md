@@ -48,7 +48,7 @@ npm start
   internal network, so nothing else changes:
   ```bash
   POSTGRES_HOST_PORT=5433 docker compose --profile app up --build
-  # also available: REDIS_HOST_PORT (default 6379) and APP_HOST_PORT (default 8080)
+  # also available: REDIS_HOST_PORT (default 6379), S3_HOST_PORT (default 8333) and APP_HOST_PORT (default 8080)
   ```
   If you change `APP_HOST_PORT`, point the frontend at it via `REACT_APP_API_BASE_URL` and
   `REACT_APP_WS_URL` in `frontend/.env.local`.
@@ -67,6 +67,9 @@ Register as an Elder or a Buddy in the app. A bootstrap admin is seeded by migra
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | backend | PostgreSQL connection |
 | `REDIS_HOST`, `REDIS_PORT` | backend | Redis connection |
 | `APP_CORS_ALLOWED_ORIGINS` | backend | Comma-separated browser origins allowed to call the API |
+| `APP_STORAGE_ENDPOINT` | backend | S3-compatible server that holds photos and documents (default `http://localhost:8333`, the `seaweedfs` service) |
+| `APP_STORAGE_BUCKET`, `APP_STORAGE_REGION` | backend | Bucket (default `buddy-documents`, created if missing) and region (default `us-east-1`) |
+| `APP_STORAGE_ACCESS_KEY`, `APP_STORAGE_SECRET_KEY` | backend | Storage credentials. The dev defaults (`buddy` / `buddy-secret`) match `docker/seaweedfs-s3.json`; **change both before any real deployment** |
 | `APP_RATE_LIMIT_AUTH_MAX_REQUESTS` | backend | Max login, register and refresh calls per client address per window (default `20`) |
 | `APP_RATE_LIMIT_AUTH_WINDOW_SECONDS` | backend | Length of that window in seconds (default `60`) |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | backend | Set to `native` behind a reverse proxy so the real client address is used for rate limiting. Leave unset otherwise, because `X-Forwarded-For` can be forged |
@@ -82,6 +85,23 @@ want to wait, **Ask other buddies** turns it into an open request for everyone n
 and keeps the original in the history. Without a chosen buddy, a request goes to all nearby buddies as before; a buddy who declines such an open request only hides it
 from their own list, and it stays open for everyone else.
 
+## Verification documents and photos
+
+A buddy uploads a profile photo, an ID proof (Aadhaar or another government ID) and up to 5 supporting documents
+from **Verification documents** in the buddy dashboard. An admin sees them on the verification card and can approve
+only when a photo and an ID proof are on file. A rejected buddy who uploads again, or an approved buddy who replaces
+their ID proof, goes back to the pending queue.
+
+- Files are JPEG, PNG or PDF up to 5 MB, identified by their content and not their name, and stored under random
+  names in an S3-compatible bucket. Locally that is the `seaweedfs` service in `docker-compose.yml`; in production use
+  any S3-compatible service (Cloudflare R2, Supabase Storage, Garage, AWS S3) through the `APP_STORAGE_*` settings.
+  MinIO was dropped because its community server is no longer published.
+- ID proofs and supporting documents can be read only by their owner and by admins, are never cached, and every admin
+  view is written to the audit log (`BUDDY_DOCUMENT_VIEWED`). Anyone else gets 404. Profile photos are visible to
+  signed-in users, so elders see them when choosing a buddy.
+- There is no virus scanning and no automatic ID check: the admin judges the documents. Deleting a user does not yet
+  remove their stored files, because account deletion is not built.
+
 ## Operations
 
 - Every response carries an `X-Correlation-Id` header (a valid one sent by the client is reused), and log lines
@@ -95,7 +115,6 @@ from their own list, and it stays open for everyone else.
 
 - Login is **email + password** (phone OTP would need a paid SMS provider).
 - Payments run in **sandbox mode**; no real money moves. A real gateway can be added behind the `PaymentProvider` interface.
-- Profile photos are kept client-side only (no object storage yet).
 - Account deletion has no backend endpoint yet.
 
 ## CI

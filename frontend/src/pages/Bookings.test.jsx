@@ -4,12 +4,18 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Bookings from './Bookings';
 import { bookingsApi } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
+import { documentsApi } from '../api/documents';
 
 jest.mock('../auth/AuthContext', () => ({ useAuth: jest.fn() }));
 jest.mock('../api/endpoints', () => ({
   bookingsApi: { mineElder: jest.fn(), mineBuddy: jest.fn(), open: jest.fn(), accept: jest.fn(), reject: jest.fn() },
 }));
 jest.mock('../components/BottomNavBar', () => () => null);
+// Buddy photos are fetched over the network; these tests are about the booking screens.
+jest.mock('../api/documents', () => ({
+  documentsApi: { fetchBlob: jest.fn() },
+  photoPath: (id) => `/buddies/${id}/photo`,
+}));
 
 const booking = (over) => ({
   id: 'bk-1',
@@ -37,7 +43,10 @@ const renderList = (url) =>
 
 const page = (content) => ({ content, last: true });
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+  documentsApi.fetchBlob.mockRejectedValue({ response: { status: 404 } });
+});
 
 describe('Bookings list for an elder', () => {
   beforeEach(() => useAuth.mockReturnValue({ user: { id: 'e1', role: 'ELDER' } }));

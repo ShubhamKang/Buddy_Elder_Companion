@@ -242,7 +242,7 @@ export default function Nearby() {
                 onKeyDown={(e) => e.key === 'Enter' && navigate(`/buddy/${b.userId}`)}
               >
                 <div className="ui-row">
-                  <Avatar name={b.fullName} />
+                  <Avatar name={b.fullName} photoOf={b.userId} />
                   <div className="ui-grow">
                     <div className="ui-row ui-wrap" style={{ gap: 8 }}>
                       <span className="ui-strong" style={{ fontSize: 16 }}>{b.fullName}</span>

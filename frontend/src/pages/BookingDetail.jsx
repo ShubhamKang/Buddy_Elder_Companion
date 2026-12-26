@@ -337,7 +337,7 @@ export default function BookingDetail() {
           <div className="ui-card">
             <div className="ui-card-title">{isBuddy ? '👵 Elder' : '🧑‍⚕️ Your buddy'}</div>
             <div className="ui-row">
-              <Avatar name={other || '?'} size="lg" />
+              <Avatar name={other || '?'} size="lg" photoOf={isElder ? b.buddyId : null} />
               <div className="ui-col ui-grow">
                 <div className="ui-strong">{other || 'Unknown'}</div>
                 <div className="ui-small ui-muted">{isBuddy ? 'Elder' : 'Buddy'}</div>

@@ -31,6 +31,7 @@ const Nearby = React.lazy(() => import('./pages/Nearby'));
 const BuddyProfilePage = React.lazy(() => import('./pages/BuddyProfilePage'));
 const BuddyDashboard = React.lazy(() => import('./pages/BuddyDashboard'));
 const Admin = React.lazy(() => import('./pages/Admin'));
+const BuddyDocuments = React.lazy(() => import('./pages/BuddyDocuments'));
 
 const ELDER = ['ELDER'];
 const BUDDY = ['BUDDY'];
@@ -58,6 +59,7 @@ function App() {
               {/* Role homes: /home sends buddies and admins to their own dashboards */}
               <Route path="/home" element={guard(<HomePage />, ELDER)} />
               <Route path="/buddy-dashboard" element={guard(<BuddyDashboard />, BUDDY)} />
+              <Route path="/buddy/documents" element={guard(<BuddyDocuments />, BUDDY)} />
               <Route path="/admin" element={guard(<Admin />, ADMIN)} />
 
               {/* Bookings & messaging */}

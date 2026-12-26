@@ -117,7 +117,7 @@ export default function BuddyProfilePage() {
       <>
         <div className="ui-hero">
           <div className="bp-hero-center">
-            <Avatar name={buddy.fullName} size="lg" />
+            <Avatar name={buddy.fullName} size="lg" photoOf={buddy.userId || id} />
             <h2>{buddy.fullName}</h2>
             <span className={`ui-chip ${buddy.verificationStatus === 'APPROVED' ? 'ok' : 'warn'}`}>
               {buddy.verificationStatus === 'APPROVED' ? '✔️ Verified' : '⏳ Verification pending'}

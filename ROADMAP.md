@@ -6,7 +6,7 @@
 
 ## Goals
 
-- Replace Firebase entirely (Auth → JWT, Firestore → PostgreSQL, Storage → S3/MinIO).
+- Replace Firebase entirely (Auth → JWT, Firestore → PostgreSQL, Storage → any S3-compatible server (SeaweedFS locally)).
 - Demonstrate professional backend engineering: layered architecture, versioned
   migrations, DTO mapping, validation, tests, observability, CI, containers.
 - Deliver a rich, domain-appropriate feature set suitable as a flagship CV project.
@@ -38,7 +38,7 @@ required to run or ship this app. Concrete choices:
 - **DB/Cache:** PostgreSQL+PostGIS and Redis are open source; deploy on free tiers
   (Supabase/Neon for Postgres, Railway/Render/Fly.io free plans, or self-hosted Docker).
 - **Auth:** self-hosted JWT — no paid auth provider.
-- **File storage:** MinIO (self-hosted, S3-compatible, free) or Supabase Storage free tier — not paid AWS S3.
+- **File storage:** any S3-compatible server: SeaweedFS in docker-compose locally (MinIO's community server is no longer published), or a free tier such as Cloudflare R2 or Supabase Storage in production — not paid AWS S3.
 - **Payments:** provider behind an interface; dev/demo uses a mock. Real integration
   uses Razorpay/Stripe **test/sandbox mode** (free) — no paid plan needed.
 - **Notifications:** log-based sender in dev; email via free SMTP (e.g. Brevo/Gmail free tier);
