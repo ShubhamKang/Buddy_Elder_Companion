@@ -402,6 +402,7 @@
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
 }
 
+.ui-avatar.ui-avatar-photo { object-fit: cover; background: #e5e7eb; }
 .ui-avatar.ui-lg { width: 64px; height: 64px; font-size: 24px; }
 .ui-avatar.ui-sm { width: 34px; height: 34px; font-size: 13px; }
 

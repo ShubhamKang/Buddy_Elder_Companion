@@ -6,6 +6,7 @@ import BookingDetail from './BookingDetail';
 import { bookingsApi, paymentsApi } from '../api/endpoints';
 import { profilesApi } from '../api/profiles';
 import { useAuth } from '../auth/AuthContext';
+import { documentsApi } from '../api/documents';
 
 jest.mock('../auth/AuthContext', () => ({ useAuth: jest.fn() }));
 jest.mock('../api/endpoints', () => ({
@@ -15,6 +16,11 @@ jest.mock('../api/endpoints', () => ({
 }));
 jest.mock('../api/profiles', () => ({ profilesApi: { getBuddy: jest.fn() } }));
 jest.mock('../components/BottomNavBar', () => () => null);
+// Buddy photos are fetched over the network; these tests are about the booking screens.
+jest.mock('../api/documents', () => ({
+  documentsApi: { fetchBlob: jest.fn() },
+  photoPath: (id) => `/buddies/${id}/photo`,
+}));
 jest.mock('../components/LiveTracking', () => () => null);
 
 const base = {
@@ -45,7 +51,10 @@ const renderDetail = () =>
 const asElder = () => useAuth.mockReturnValue({ user: { id: 'e1', role: 'ELDER' } });
 const asBuddy = (id) => useAuth.mockReturnValue({ user: { id, role: 'BUDDY' } });
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+  documentsApi.fetchBlob.mockRejectedValue({ response: { status: 404 } });
+});
 
 describe('BookingDetail for an elder with a request for one buddy', () => {
   beforeEach(asElder);
