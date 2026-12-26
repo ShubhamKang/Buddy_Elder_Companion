@@ -14,7 +14,7 @@ A full-stack project: a **Spring Boot** REST + WebSocket backend and a **React**
 | 💬 Chat & live tracking | STOMP over WebSocket; the buddy shares live location, the elder follows on a map |
 | ⭐ Reviews | Only for completed bookings, with an aggregate buddy rating |
 | 💳 Payments | Provider interface with a **sandbox** implementation, wallet ledger, idempotency keys, refunds |
-| 🔔 Notifications | Event-driven, transactional outbox, in-app and pluggable email/SMS |
+| 🔔 Notifications | In-app for every event; email for verification decisions, care reminders and SOS alerts, through a retrying email outbox |
 | 🆘 SOS | One-tap alert with location to emergency contacts and admins |
 | 🛡️ Admin | Buddy verification workflow, user/booking views, audit log |
 | ⏰ Care | Medication/appointment reminders and recurring care plans |
@@ -48,7 +48,8 @@ npm start
   internal network, so nothing else changes:
   ```bash
   POSTGRES_HOST_PORT=5433 docker compose --profile app up --build
-  # also available: REDIS_HOST_PORT (default 6379), S3_HOST_PORT (default 8333) and APP_HOST_PORT (default 8080)
+  # also available: REDIS_HOST_PORT (6379), S3_HOST_PORT (8333), MAILPIT_HOST_PORT (8025),
+  # MAILPIT_SMTP_HOST_PORT (1025) and APP_HOST_PORT (8080)
   ```
   If you change `APP_HOST_PORT`, point the frontend at it via `REACT_APP_API_BASE_URL` and
   `REACT_APP_WS_URL` in `frontend/.env.local`.
@@ -70,6 +71,11 @@ Register as an Elder or a Buddy in the app. A bootstrap admin is seeded by migra
 | `APP_STORAGE_ENDPOINT` | backend | S3-compatible server that holds photos and documents (default `http://localhost:8333`, the `seaweedfs` service) |
 | `APP_STORAGE_BUCKET`, `APP_STORAGE_REGION` | backend | Bucket (default `buddy-documents`, created if missing) and region (default `us-east-1`) |
 | `APP_STORAGE_ACCESS_KEY`, `APP_STORAGE_SECRET_KEY` | backend | Storage credentials. The dev defaults (`buddy` / `buddy-secret`) match `docker/seaweedfs-s3.json`; **change both before any real deployment** |
+| `APP_MAIL_PROVIDER` | backend | `log` (default, writes one short line per email), `smtp` or `brevo`. See [Email](#email) |
+| `APP_MAIL_FROM`, `APP_MAIL_FROM_NAME` | backend | Sender address (required for `smtp` and `brevo`) and name (default `Buddy`) |
+| `APP_PUBLIC_URL` | backend | Web app address used for links in emails (default `http://localhost:3000`) |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | backend | SMTP server, for `APP_MAIL_PROVIDER=smtp` |
+| `APP_MAIL_BREVO_API_KEY` | backend | Brevo API key, for `APP_MAIL_PROVIDER=brevo`. Keep it in your host's secret settings |
 | `APP_RATE_LIMIT_AUTH_MAX_REQUESTS` | backend | Max login, register and refresh calls per client address per window (default `20`) |
 | `APP_RATE_LIMIT_AUTH_WINDOW_SECONDS` | backend | Length of that window in seconds (default `60`) |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | backend | Set to `native` behind a reverse proxy so the real client address is used for rate limiting. Leave unset otherwise, because `X-Forwarded-For` can be forged |
@@ -101,6 +107,30 @@ their ID proof, goes back to the pending queue.
   signed-in users, so elders see them when choosing a buddy.
 - There is no virus scanning and no automatic ID check: the admin judges the documents. Deleting a user does not yet
   remove their stored files, because account deletion is not built.
+
+## Email
+
+The app emails three kinds of event. Everything else, including bookings, is in-app only.
+
+| Email | Sent to |
+|---|---|
+| Verification approved or not approved, with the admin's note | The buddy |
+| Medication and appointment reminders, and care plans that are due | The elder |
+| SOS alert with the time, the note, the location and a map link | Every admin, and every emergency contact that has an email address |
+
+Emails are queued in the same database change that triggers them and sent every 10 seconds. A failed email is
+retried after 1, 5, 15 and 60 minutes, then marked failed and logged as an error. Times are shown in India time.
+
+- **Locally:** `docker compose --profile app up` sends every email to Mailpit. Read them at http://localhost:8025.
+  With the backend running outside Docker, start `docker compose up mailpit` and set `APP_MAIL_PROVIDER=smtp`,
+  `APP_MAIL_FROM=alerts@buddy.local`, `SPRING_MAIL_HOST=localhost`, `SPRING_MAIL_PORT=1025`,
+  `SPRING_MAIL_SMTP_AUTH=false` and `SPRING_MAIL_STARTTLS=false`.
+- **Free hosting (Render, Railway):** their free plans block SMTP, so use `APP_MAIL_PROVIDER=brevo` with a Brevo API key
+  (free tier: 300 emails a day). `APP_MAIL_FROM` must be a sender address verified in Brevo.
+- **Other hosts:** `APP_MAIL_PROVIDER=smtp` works with any SMTP provider, including Brevo's SMTP relay.
+- The app does not start if the chosen provider is missing a setting.
+- The seeded admin `admin@buddy.local` cannot receive mail. Give your admin account a real address, or SOS emails to
+  admins will fail.
 
 ## Operations
 
